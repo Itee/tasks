@@ -4,6 +4,9 @@ import {
     join
 }                     from 'node:path'
 import {
+    pathToFileURL
+}                     from 'node:url'
+import {
     red,
     yellow
 }                     from '../../utils/colors.mjs'
@@ -31,7 +34,8 @@ const runBenchmarksForBackendTask       = async ( done ) => {
     }
 
     try {
-        await import(benchesPath)
+        const benchesPathURL = pathToFileURL( benchesPath ).href
+        await import( benchesPathURL )
         done()
     } catch ( error ) {
         done( red( error ) )

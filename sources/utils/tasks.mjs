@@ -9,6 +9,9 @@ import {
     relative
 }                      from 'node:path'
 import {
+    pathToFileURL
+}                      from 'node:url'
+import {
     cyan,
     red,
 }                      from './colors.mjs'
@@ -30,7 +33,8 @@ async function getTasksFrom( taskFiles = [] ) {
 
         try {
 
-            const module = await import(taskFile)
+            const taskFileURL = pathToFileURL( taskFile ).href
+            const module = await import( taskFileURL )
 
             for ( const moduleKey in module ) {
                 const task = module[ moduleKey ]
@@ -134,7 +138,8 @@ async function getTaskConfigurationFor( filename ) {
 
         } else {
 
-            const moduleData = await import( configurationFilePath )
+            const configurationFileURL = pathToFileURL( configurationFilePath ).href
+            const moduleData = await import( configurationFileURL )
             configuration    = moduleData.default
 
         }
