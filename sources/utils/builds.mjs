@@ -1,6 +1,5 @@
 import commonjs    from '@rollup/plugin-commonjs'
 import nodeResolve from '@rollup/plugin-node-resolve'
-import terser      from '@rollup/plugin-terser'
 import figlet      from 'figlet'
 import {
     basename,
@@ -21,37 +20,6 @@ import {
 }                  from './packages.mjs'
 
 
-function getPrettyFormatForBanner( format ) {
-
-    let prettyFormat = ''
-
-    switch ( format ) {
-
-        case 'cjs':
-            prettyFormat = 'CommonJs'
-            break
-
-        case 'esm':
-            prettyFormat = 'EsModule'
-            break
-
-        case 'iife':
-            prettyFormat = 'Standalone'
-            break
-
-        case 'umd':
-            prettyFormat = 'Universal'
-            break
-
-        default:
-            throw new RangeError( `Invalid switch parameter: ${ format }` )
-
-    }
-
-    return prettyFormat
-
-}
-
 function convertBannerIntoComment( banner ) {
 
     let bannerCommented = '/**\n'
@@ -68,12 +36,11 @@ function convertBannerIntoComment( banner ) {
 
 }
 
-function computeBannerFor( format ) {
+function computeBannerFor() {
 
     const packageName    = getPrettyPackageName( '.' )
     const packageVersion = getPrettyPackageVersion()
-    const prettyFormat   = getPrettyFormatForBanner( format )
-    const figletText     = `${ packageName } ${ packageVersion } - ${ prettyFormat }`
+    const figletText     = `${ packageName } ${ packageVersion } - EsModule`
     const figletOptions  = {
         font:             'Tmplr',
         horizontalLayout: 'default',
@@ -86,43 +53,7 @@ function computeBannerFor( format ) {
 
 }
 
-function computeIntroFor( requestPackages = [] ) {
-
-    let intro = ''
-
-    for ( const requestPackage of requestPackages ) {
-        intro += `if( ${ requestPackage } === undefined ) { throw new Error('${ getPrettyPackageName() } need ${ requestPackage } to be defined first. Please check your scripts loading order.') }` + '\n'
-    }
-
-    return intro
-
-}
-
-function getOutputFileExtensionBasedOnFileFormat( format ) {
-
-    let extension
-
-    if ( format === 'cjs' ) {
-        extension = 'cjs'
-    } else if ( format === 'esm' ) {
-        extension = 'mjs'
-    } else {
-        extension = 'js'
-    }
-
-    return extension
-
-}
-
-function assignExternalPackages( format, externalMap = {} ) {
-
-    return ( format in externalMap )
-           ? externalMap[ format ]
-           : []
-
-}
-
-function assignPlugins( format, env, pluginMap ) {
+function assignPlugins( pluginMap, keepOnBuild = false ) {
 
     let plugins = []
 
@@ -131,9 +62,9 @@ function assignPlugins( format, env, pluginMap ) {
         if ( !pluginConfig ) {
             pluginConfig = {
                 defines: {
-                    IS_KEEP_ON_BUILD:     false,
-                    IS_BACKEND_SPECIFIC:  ( [ 'esm', 'cjs' ].includes( format ) ),
-                    IS_FRONTEND_SPECIFIC: ( [ 'esm', 'iife' ].includes( format ) ),
+                    IS_KEEP_ON_BUILD:     keepOnBuild,
+                    IS_BACKEND_SPECIFIC:  true,
+                    IS_FRONTEND_SPECIFIC: true,
                 }
             }
         }
@@ -163,27 +94,30 @@ function assignPlugins( format, env, pluginMap ) {
         plugins.push( nodeResolve( pluginConfig ) )
     }
 
-    if ( env === 'prod' ) {
-        plugins.push( terser() )
-    }
-
     return plugins
 
 }
 
 /**
- * Will create an appropriate configuration object for rollup, related to the given arguments.
+ * @description Creates the rollup configuration used to build a package.
+ *
+ * Since the ESM-only builds step, a package produces a single artifact :
+ * `builds/<name>.js`, bundled as an ESModule with a sourcemap.
+ *
+ * The `--keep` flag is orthogonal to the `#if` metatags mechanism handled by
+ * rollup-plugin-re : falsy defines remove their `// #if IS_... // #endif`
+ * blocks from the bundle. `IS_KEEP_ON_BUILD` defaults to false (benchmarks
+ * variants are stripped) and is set to true when `--keep` is passed, which
+ * keeps those blocks inside the artifact.
  *
  * @generator
  * @param options
- * @return {Array.<json>} An array of rollup configuration
+ * @return {Array.<json>} An array with a single rollup configuration
  */
 function createRollupConfigs( options = {} ) {
 
     const input       = options.input || join( packageSourcesDirectory, `${ getUnscopedPackageName() }.js` )
     const output      = options.output || packageBuildsDirectory
-    const formats     = options.formats || [ 'esm', 'cjs', 'iife' ]
-    const envs        = options.envs || [ 'dev', 'prod' ]
     const treeshake   = options.treeshake || true
     const externalMap = options.externalMap || {}
     const pluginMap   = options.pluginMap || {
@@ -191,79 +125,53 @@ function createRollupConfigs( options = {} ) {
         commonjs:    null,
         nodeResolve: null,
     }
-    const name        = getPrettyPackageName( '.' )
+
     const fileName    = basename( input, '.js' )
+    const keepOnBuild = process.argv.includes( '--keep' )
 
-    const configs = []
+    const config = {
+        input:    input,
+        external: externalMap[ 'esm' ] || [],
+        plugins:  assignPlugins( pluginMap, keepOnBuild ),
+        onwarn:   ( {
+            loc,
+            frame,
+            message
+        } ) => {
 
-    for ( const format of formats ) {
-        for ( const env of envs ) {
+            // Ignore some errors
+            if ( message.includes( 'Circular dependency' ) ) { return }
 
-            const isProd     = ( env.includes( 'prod' ) )
-            const extension  = getOutputFileExtensionBasedOnFileFormat( format )
-            const outputPath = ( isProd )
-                               ? join( output, `${ fileName }.min.${ extension }` )
-                               : join( output, `${ fileName }.${ extension }` )
+            let errorMessage = ( loc )
+                               ? `/!\\ ${ loc.file } (${ loc.line }:${ loc.column }) ${ frame } ${ message }\n`
+                               : `/!\\ ${ message }\n`
 
-            const config = {
-                input:    input,
-                external: assignExternalPackages( format, externalMap ),
-                plugins:  assignPlugins( format, env, pluginMap ),
-                onwarn:   ( {
-                    loc,
-                    frame,
-                    message
-                } ) => {
+            log( red( errorMessage ) )
 
-                    // Ignore some errors
-                    if ( message.includes( 'Circular dependency' ) ) { return }
-                    if ( message.includes( 'plugin uglify is deprecated' ) ) { return }
+        },
+        treeshake: treeshake,
+        output:    {
+            // core options
+            file:    join( output, `${ fileName }.js` ),
+            format:  'esm',
 
-                    let errorMessage = ( loc )
-                                       ? `/!\\ ${ loc.file } (${ loc.line }:${ loc.column }) ${ frame } ${ message }\n`
-                                       : `/!\\ ${ message }\n`
+            // advanced options
+            banner:    computeBannerFor(),
+            sourcemap: true,
+            interop:   'auto',
 
-                    log( red( errorMessage ) )
-
-                },
-                treeshake: treeshake,
-                output:    {
-                    // core options
-                    file:    outputPath,
-                    format:  format,
-                    name:    name,
-                    globals: {},
-
-                    // advanced options
-                    paths:     {},
-                    banner:    ( isProd ) ? '' : computeBannerFor( format ),
-                    footer:    '',
-                    intro:     ( !isProd && format === 'iife' ) ? computeIntroFor() : '',
-                    outro:     '',
-                    sourcemap: !isProd,
-                    interop:   'auto',
-
-                    // danger zone
-                    exports: 'auto',
-                    amd:     {},
-                    indent:  '\t',
-                    strict:  true
-                }
-            }
-
-            configs.push( config )
+            // danger zone
+            exports: 'auto',
+            indent:  '\t',
+            strict:  true
         }
     }
 
-    return configs
+    return [ config ]
 
 }
 
 
 export {
-    getPrettyFormatForBanner,
-    convertBannerIntoComment,
-    computeBannerFor,
-    computeIntroFor,
     createRollupConfigs,
 }

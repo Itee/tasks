@@ -33,15 +33,16 @@ const checkBundlingFromEsmBuildImportTask       = async ( done ) => {
 
     const configuration = await getTaskConfigurationFor( import.meta.filename )
 
-    const buildFilePath = join( packageBuildsDirectory, `${ getUnscopedPackageName() }.esm.js` )
+    const buildFilePath = join( packageBuildsDirectory, `${ getUnscopedPackageName() }.js` )
     if ( !existsSync( buildFilePath ) ) {
         done( red( buildFilePath + ' does not exist' ) )
+        return
     }
 
     const outputDir      = join( packageTestsBundlesDirectory, 'from_build_import' )
     const temporaryDir   = join( packageTestsBundlesDirectory, 'from_build_import', '.tmp' )
     const importDir      = relative( temporaryDir, packageBuildsDirectory )
-    const importFilePath = join( importDir, `${ getUnscopedPackageName() }.esm.js` )
+    const importFilePath = join( importDir, `${ getUnscopedPackageName() }.js` )
 
     if ( existsSync( outputDir ) ) {
         log( 'Clean up', magenta( outputDir ) )
