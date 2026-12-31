@@ -13,6 +13,7 @@ export { computeBenchmarksTask } from './tests/benchmarks/compute-benchmarks.tas
 export { runBenchmarksTestsTask } from './tests/benchmarks/run-benchmarks.task.mjs'
 export { runBenchmarksForBackendTask } from './tests/benchmarks/run-benchmarks-for-backend.task.mjs'
 export { runBenchmarksForFrontendTask } from './tests/benchmarks/run-benchmarks-for-frontend.task.mjs'
+export { runCoverageTask } from './tests/coverage/run-coverage.task.mjs'
 export { releaseTask } from './releases/release.task.mjs'
 export { runTestsTask } from './tests/run-tests.task.mjs'
 export { computeUnitTestsTask } from './tests/units/compute-unit-tests.task.mjs'

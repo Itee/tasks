@@ -83,6 +83,7 @@ const helpTask       = ( done ) => {
     log( I__, npmRun, cyan( 'lint' ), '- Will run the eslint in pedantic mode with auto fix when possible.' )
     log( I__, npmRun, cyan( 'doc' ), '- Will run jsdoc, and create documentation under `documentation` folder, using the docdash theme' )
     log( I__, npmRun, cyan( 'test' ), '- Will run the test framworks (unit and bench), and create reports under `documentation/report` folder, using the mochawesome theme' )
+    log( I__, npmRun, cyan( 'coverage' ), '- Will run the unit tests with code coverage (c8), and create lcov, html and json reports under `.reports/coverage` folder' )
     log( I__, npmRun, cyan( 'unit' ), '- Will run the karma server for unit tests.' )
     log( I__, npmRun, cyan( 'bench' ), '- Will run the karma server for benchmarks.' )
     log( I__, npmRun, cyan( 'build' ), yellow( '--' ), green( '<options>' ), '- Will build the application for development and/or production environments.' )

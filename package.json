@@ -50,6 +50,7 @@
     "tests:units:run": "gulp run-unit-tests",
     "tests:units:run:back": "gulp run-unit-tests-for-backend",
     "tests:units:run:front": "gulp run-unit-tests-for-frontend",
+    "tests:coverage": "gulp run-coverage",
     "release": "gulp release",
     "semantic-release": "semantic-release --dry-run --no-ci"
   },
@@ -68,6 +69,7 @@
     "@web/test-runner-playwright": "^0.11.1",
     "ansi-colors": "^4.1.3",
     "benchmark": "^2.1.4",
+    "c8": "^12.0.0",
     "chai": "^6.2.2",
     "cz-emoji": "^1.3.2-canary.2",
     "del": "^8.0.1",
