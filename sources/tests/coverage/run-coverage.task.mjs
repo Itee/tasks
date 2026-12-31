@@ -50,6 +50,13 @@ const runCoverageTask                   = ( done ) => {
 
     const c8Path          = resolvePackageBin( 'c8', 'bin/c8.js' )
     const mochaPath       = resolvePackageBin( 'mocha', 'bin/mocha.js' )
+
+    if ( !existsSync( c8Path ) || !existsSync( mochaPath ) ) {
+        log( yellow( 'c8 or mocha not found in node_modules, skip coverage...' ) )
+        done()
+        return
+    }
+
     const reportDirectory = join( packageRootDirectory, '.reports', 'coverage' )
 
     const coverage = spawn(
